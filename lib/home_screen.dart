@@ -20,7 +20,7 @@ import 'feeds_screen.dart';
 import 'form_text_field.dart';
 import 'recommendation_service.dart';
 import 'recommendations_screen.dart';
-import 'rankings_screen.dart';
+import 'recommend_feed_screen.dart';
 import 'detail_screen.dart';
 import 'playback_launch_screen.dart';
 import 'downloads_screen.dart';
@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _tabHistory = 3;
   static const _tabLive = 4;
   static const _tabDownloads = 5;
+  static const _tabRecommend = 6;
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _prefetch = CatalogPrefetchScheduler();
@@ -73,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _hasMore = true;
   String? _error;
   int _generation = 0;
-  int _tab = _tabDiscover;
+  int _tab = _tabRecommend;
   String _submittedQuery = '';
   final _categorySelections = <String, String>{};
   late final CatalogBrowser _browser;
@@ -327,19 +328,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_searchVisible && hadQuery) _searchChanged('');
   }
 
-  void _openRankings() {
-    _pauseCatalog();
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RankingsScreen(
-          repository: widget.repository,
-          store: widget.store,
-          initialGroup: _group.id,
-        ),
-      ),
-    );
-  }
 
   Future<void> _manageSources() async {
     _pauseCatalog();
@@ -1126,7 +1114,8 @@ class _HomeScreenState extends State<HomeScreen> {
         final television = AppLayout.isTelevision(context);
         final desktop = constraints.maxWidth >= 840;
         final navEntries = <(int, IconData, String)>[
-          (_tabDiscover, Icons.home_rounded, '主页'),
+          (_tabRecommend, Icons.play_circle_fill_rounded, '推荐'),
+          (_tabDiscover, Icons.explore_rounded, '发现'),
           (_tabFeed, Icons.play_circle_rounded, '在看'),
           (_tabHistory, Icons.history_rounded, '历史'),
           if (widget.store.canShowLive) (_tabLive, Icons.live_tv_rounded, '直播'),
@@ -1147,9 +1136,14 @@ class _HomeScreenState extends State<HomeScreen> {
             _bottomBarHidden;
         final destinations = [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: '主页',
+            icon: Icon(Icons.play_circle_outline_rounded),
+            selectedIcon: Icon(Icons.play_circle_fill_rounded),
+            label: '推荐',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore_rounded),
+            label: '发现',
           ),
           NavigationDestination(
             icon: Icon(Icons.play_circle_outline_rounded),
@@ -1175,7 +1169,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ];
         final scaffold = Scaffold(
-          appBar: AppBar(
+          appBar: _tab == _tabRecommend && !desktop && !television
+              ? null
+              : AppBar(
             toolbarHeight: television ? 64 : null,
             titleSpacing: 12,
             title: _selectionMode
@@ -1244,6 +1240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 : Text(switch (_tab) {
+                    _tabRecommend => '推荐',
                     _tabFeed => '在看',
                     _tabFollow => '追剧',
                     _tabHistory => '历史',
@@ -1293,14 +1290,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           : null,
                       icon: const Icon(Icons.sort_rounded),
                     ),
-                  IconButton(
-                    key: const ValueKey('open-rankings'),
-                    tooltip: '榜单',
-                    onPressed: widget.store.sources.isEmpty
-                        ? null
-                        : _openRankings,
-                    icon: const Icon(Icons.leaderboard_outlined),
-                  ),
                   if (!_showRecommendations &&
                       widget.store.canDownload &&
                       widget.repository.supportsDownloads)
@@ -1395,9 +1384,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     groupAlignment: -.8,
                     destinations: [
                       NavigationRailDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: Text('主页'),
+                        icon: Icon(Icons.play_circle_outline_rounded),
+                        selectedIcon: Icon(Icons.play_circle_fill_rounded),
+                        label: Text('推荐'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.explore_outlined),
+                        selectedIcon: Icon(Icons.explore_rounded),
+                        label: Text('发现'),
                       ),
                       NavigationRailDestination(
                         icon: Icon(Icons.play_circle_outline_rounded),
@@ -1436,7 +1430,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       key: ValueKey(
                         'home-tab-$_tab${_showRecommendations ? '-rec' : ''}',
                       ),
-                      child: _tab == _tabDiscover
+                      child: _tab == _tabRecommend
+                          ? RecommendFeedScreen(
+                              key: const ValueKey('recommend-feed-tab'),
+                              repository: widget.repository,
+                              store: widget.store,
+                            )
+                          : _tab == _tabDiscover
                           ? widget.store.sources.isEmpty
                                 ? const StatusPanel(
                                     title: '暂无可用站源',
