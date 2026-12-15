@@ -328,7 +328,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_searchVisible && hadQuery) _searchChanged('');
   }
 
-
   Future<void> _manageSources() async {
     _pauseCatalog();
     await Navigator.push<void>(
@@ -1172,171 +1171,175 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: _tab == _tabRecommend && !desktop && !television
               ? null
               : AppBar(
-            toolbarHeight: television ? 64 : null,
-            titleSpacing: 12,
-            title: _selectionMode
-                ? const Text(
-                    '选择短剧',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  )
-                : _tab == _tabDiscover
-                ? KeyedSubtree(
-                    key: const ValueKey('source-switch'),
-                    child: Semantics(
-                      button: true,
-                      enabled: _sourceGroups.length > 1,
-                      label: '切换站源',
-                      child: PressScale(
-                        scale: .97,
-                        child: Focus(
-                          skipTraversal: true,
-                          onKeyEvent: (node, event) {
-                            if (event is KeyDownEvent &&
-                                (event.logicalKey ==
-                                        LogicalKeyboardKey.select ||
-                                    event.logicalKey ==
-                                        LogicalKeyboardKey.enter ||
-                                    event.logicalKey ==
-                                        LogicalKeyboardKey.numpadEnter ||
-                                    event.logicalKey ==
-                                        LogicalKeyboardKey.gameButtonA)) {
-                              _openSourceMenu();
-                              return KeyEventResult.handled;
-                            }
-                            return KeyEventResult.ignored;
-                          },
-                          child: InkWell(
-                            key: _sourceMenuKey,
-                            borderRadius: BorderRadius.circular(12),
-                            overlayColor: WidgetStateProperty.all(
-                              Colors.transparent,
-                            ),
-                            onTap: _sourceGroups.length > 1
-                                ? _openSourceMenu
-                                : null,
-                            child: SizedBox(
-                              height: 48,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      _group.name,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                  toolbarHeight: television ? 64 : null,
+                  titleSpacing: 12,
+                  title: _selectionMode
+                      ? const Text(
+                          '选择短剧',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : _tab == _tabDiscover
+                      ? KeyedSubtree(
+                          key: const ValueKey('source-switch'),
+                          child: Semantics(
+                            button: true,
+                            enabled: _sourceGroups.length > 1,
+                            label: '切换站源',
+                            child: PressScale(
+                              scale: .97,
+                              child: Focus(
+                                skipTraversal: true,
+                                onKeyEvent: (node, event) {
+                                  if (event is KeyDownEvent &&
+                                      (event.logicalKey ==
+                                              LogicalKeyboardKey.select ||
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.enter ||
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.numpadEnter ||
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.gameButtonA)) {
+                                    _openSourceMenu();
+                                    return KeyEventResult.handled;
+                                  }
+                                  return KeyEventResult.ignored;
+                                },
+                                child: InkWell(
+                                  key: _sourceMenuKey,
+                                  borderRadius: BorderRadius.circular(12),
+                                  overlayColor: WidgetStateProperty.all(
+                                    Colors.transparent,
+                                  ),
+                                  onTap: _sourceGroups.length > 1
+                                      ? _openSourceMenu
+                                      : null,
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _group.name,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                        if (_sourceGroups.length > 1)
+                                          const Icon(Icons.expand_more_rounded),
+                                      ],
                                     ),
                                   ),
-                                  if (_sourceGroups.length > 1)
-                                    const Icon(Icons.expand_more_rounded),
-                                ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        )
+                      : Text(switch (_tab) {
+                          _tabRecommend => '推荐',
+                          _tabFeed => '在看',
+                          _tabFollow => '追剧',
+                          _tabHistory => '历史',
+                          _tabLive => '直播',
+                          _tabDownloads => '下载',
+                          _ => appEditionName(widget.store.fullMode),
+                        }),
+                  actions: [
+                    if (_selectionMode) ...[
+                      TextButton(
+                        key: const ValueKey('clear-catalog-selection'),
+                        onPressed: _selectedDramas.isEmpty
+                            ? null
+                            : () => setState(_selectedDramas.clear),
+                        child: const Text('清空'),
                       ),
-                    ),
-                  )
-                : Text(switch (_tab) {
-                    _tabRecommend => '推荐',
-                    _tabFeed => '在看',
-                    _tabFollow => '追剧',
-                    _tabHistory => '历史',
-                    _tabLive => '直播',
-                    _tabDownloads => '下载',
-                    _ => appEditionName(widget.store.fullMode),
-                  }),
-            actions: [
-              if (_selectionMode) ...[
-                TextButton(
-                  key: const ValueKey('clear-catalog-selection'),
-                  onPressed: _selectedDramas.isEmpty
-                      ? null
-                      : () => setState(_selectedDramas.clear),
-                  child: const Text('清空'),
-                ),
-                TextButton(
-                  key: const ValueKey('cancel-catalog-selection'),
-                  focusNode: _appBarFocus,
-                  onPressed: _cancelSelection,
-                  child: const Text('取消'),
-                ),
-              ] else ...[
-                if (_tab == _tabFeed)
-                  IconButton(
-                    key: const ValueKey('feed-refresh'),
-                    tooltip: '刷新动态',
-                    onPressed: () => RecommendationService.current?.refresh(),
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                if (_tab == _tabFollow)
-                  IconButton(
-                    key: const ValueKey('follow-lan-sync'),
-                    tooltip: '追剧同步',
-                    onPressed: () => openLanSync(context),
-                    icon: const Icon(Icons.sync_rounded),
-                  ),
-                if (_tab == _tabDiscover) ...[
-                  if (!_showRecommendations)
-                    IconButton(
-                      tooltip: '排序与筛选 · ${widget.store.catalogView.sort.label}',
-                      onPressed: _chooseCatalogView,
-                      color:
-                          widget.store.catalogView.sort != CatalogSort.source ||
-                              widget.store.catalogView.release.isNotEmpty
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                      icon: const Icon(Icons.sort_rounded),
-                    ),
-                  if (!_showRecommendations &&
-                      widget.store.canDownload &&
-                      widget.repository.supportsDownloads)
-                    IconButton(
-                      key: const ValueKey('select-catalog-dramas'),
-                      tooltip: '多选下载',
-                      onPressed: () => setState(() => _selectionMode = true),
-                      icon: const Icon(Icons.checklist_rounded),
-                    ),
-                  IconButton(
-                    key: const ValueKey('toggle-search'),
-                    tooltip: _searchVisible ? '收起搜索' : '搜索',
-                    icon: Icon(
-                      _searchVisible
-                          ? Icons.search_off_rounded
-                          : Icons.search_rounded,
-                    ),
-                    onPressed: _toggleSearch,
-                  ),
-                ],
-                if (_tab == _tabDiscover &&
-                    !_showRecommendations &&
-                    constraints.maxWidth >= 400)
-                  RefreshAction(
-                    key: const ValueKey('catalog-refresh'),
-                    loading:
-                        _loading ||
-                        _loadingMore ||
-                        _categoriesLoading ||
-                        _group.sources.any(
-                          (source) => _updater.busy(source.id),
+                      TextButton(
+                        key: const ValueKey('cancel-catalog-selection'),
+                        focusNode: _appBarFocus,
+                        onPressed: _cancelSelection,
+                        child: const Text('取消'),
+                      ),
+                    ] else ...[
+                      if (_tab == _tabFeed)
+                        IconButton(
+                          key: const ValueKey('feed-refresh'),
+                          tooltip: '刷新动态',
+                          onPressed: () =>
+                              RecommendationService.current?.refresh(),
+                          icon: const Icon(Icons.refresh_rounded),
                         ),
-                    tooltip: '更新剧库',
-                    onPressed: widget.store.sources.isEmpty
-                        ? null
-                        : _refreshCatalog,
-                  ),
-                IconButton(
-                  key: _moreMenuKey,
-                  tooltip: '更多',
-                  onPressed: () => _openMoreMenu(constraints.maxWidth),
-                  icon: const Icon(Icons.more_vert_rounded),
+                      if (_tab == _tabFollow)
+                        IconButton(
+                          key: const ValueKey('follow-lan-sync'),
+                          tooltip: '追剧同步',
+                          onPressed: () => openLanSync(context),
+                          icon: const Icon(Icons.sync_rounded),
+                        ),
+                      if (_tab == _tabDiscover) ...[
+                        if (!_showRecommendations)
+                          IconButton(
+                            tooltip:
+                                '排序与筛选 · ${widget.store.catalogView.sort.label}',
+                            onPressed: _chooseCatalogView,
+                            color:
+                                widget.store.catalogView.sort !=
+                                        CatalogSort.source ||
+                                    widget.store.catalogView.release.isNotEmpty
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                            icon: const Icon(Icons.sort_rounded),
+                          ),
+                        if (!_showRecommendations &&
+                            widget.store.canDownload &&
+                            widget.repository.supportsDownloads)
+                          IconButton(
+                            key: const ValueKey('select-catalog-dramas'),
+                            tooltip: '多选下载',
+                            onPressed: () =>
+                                setState(() => _selectionMode = true),
+                            icon: const Icon(Icons.checklist_rounded),
+                          ),
+                        IconButton(
+                          key: const ValueKey('toggle-search'),
+                          tooltip: _searchVisible ? '收起搜索' : '搜索',
+                          icon: Icon(
+                            _searchVisible
+                                ? Icons.search_off_rounded
+                                : Icons.search_rounded,
+                          ),
+                          onPressed: _toggleSearch,
+                        ),
+                      ],
+                      if (_tab == _tabDiscover &&
+                          !_showRecommendations &&
+                          constraints.maxWidth >= 400)
+                        RefreshAction(
+                          key: const ValueKey('catalog-refresh'),
+                          loading:
+                              _loading ||
+                              _loadingMore ||
+                              _categoriesLoading ||
+                              _group.sources.any(
+                                (source) => _updater.busy(source.id),
+                              ),
+                          tooltip: '更新剧库',
+                          onPressed: widget.store.sources.isEmpty
+                              ? null
+                              : _refreshCatalog,
+                        ),
+                      IconButton(
+                        key: _moreMenuKey,
+                        tooltip: '更多',
+                        onPressed: () => _openMoreMenu(constraints.maxWidth),
+                        icon: const Icon(Icons.more_vert_rounded),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                  ],
                 ),
-              ],
-              const SizedBox(width: 8),
-            ],
-          ),
           body: SafeArea(
             top: false,
             bottom: !glass,
