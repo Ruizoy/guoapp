@@ -10,6 +10,52 @@ import 'models.dart';
 import 'player_screen.dart';
 import 'preference_profile.dart';
 
+enum _FeedTab {
+  recommend('推荐'),
+  comic('漫剧'),
+  live('真人');
+
+  const _FeedTab(this.label);
+  final String label;
+}
+
+const _comicGenre = 'comic_series';
+const _liveGenre = 'short_play';
+
+bool? _isComicDrama(Drama drama) {
+  final text = [drama.category, ...drama.tags].join(' ');
+  if (text.contains('漫剧') ||
+      text.contains('动漫') ||
+      text.contains('动画') ||
+      text.contains('二次元')) {
+    return true;
+  }
+  if (text.contains('真人')) return false;
+  return null;
+}
+
+List<Drama> interleaveByShare(
+  List<Drama> comic,
+  List<Drama> live,
+  double comicShare,
+) {
+  final result = <Drama>[];
+  final seen = <String>{};
+  var comicIndex = 0;
+  var liveIndex = 0;
+  var comicPicked = 0;
+  while (comicIndex < comic.length || liveIndex < live.length) {
+    final wantComic =
+        liveIndex >= live.length ||
+        (comicIndex < comic.length &&
+            comicShare * (result.length + 1) > comicPicked);
+    final next = wantComic ? comic[comicIndex++] : live[liveIndex++];
+    if (wantComic) comicPicked++;
+    if (seen.add(next.id)) result.add(next);
+  }
+  return result;
+}
+
 class RecommendFeedScreen extends StatefulWidget {
   const RecommendFeedScreen({
     super.key,
@@ -34,6 +80,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
   String? _error;
   DateTime _pageShownAt = DateTime.now();
   int _generation = 0;
+  _FeedTab _tab = _FeedTab.recommend;
 
   @override
   void initState() {
@@ -55,6 +102,74 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     skipCounts: FeedSkipStore(widget.store.preferences).load(),
   );
 
+  double _comicShare() {
+    var comic = 0.0;
+    var live = 0.0;
+    void add(Drama drama, double weight) {
+      final isComic = _isComicDrama(drama);
+      if (isComic == null) return;
+      if (isComic) {
+        comic += weight;
+      } else {
+        live += weight;
+      }
+    }
+
+    for (final entry in widget.store.history) {
+      add(entry.drama, 0.5 + entry.episode.clamp(1, 30) / 6);
+    }
+    for (final drama in widget.store.favorites) {
+      add(drama, 3.0);
+    }
+    if (comic + live == 0) return 0.5;
+    return ((comic + 2) / (comic + live + 4)).clamp(0.15, 0.85);
+  }
+
+  Future<CatalogPage?> _fetch(String genre, {bool more = false}) async {
+    try {
+      return await widget.repository
+          .recommendations(genre, more: more)
+          .timeout(const Duration(seconds: 25));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<(List<Drama>, bool)> _fetchRanked({bool more = false}) async {
+    final profile = _profile();
+    List<Drama> rank(CatalogPage? page) => page == null
+        ? const []
+        : profile.rank(page.items, seed: freshFeedSeed());
+    switch (_tab) {
+      case _FeedTab.comic:
+        final page = await _fetch(_comicGenre, more: more);
+        return (rank(page), page?.hasMore ?? false);
+      case _FeedTab.live:
+        final page = await _fetch(_liveGenre, more: more);
+        return (rank(page), page?.hasMore ?? false);
+      case _FeedTab.recommend:
+        final pages = await Future.wait([
+          _fetch(_comicGenre, more: more),
+          _fetch(_liveGenre, more: more),
+        ]);
+        return (
+          interleaveByShare(rank(pages[0]), rank(pages[1]), _comicShare()),
+          pages.any((page) => page?.hasMore ?? false),
+        );
+    }
+  }
+
+  void _selectTab(_FeedTab tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _items = [];
+      _details.clear();
+      _current = 0;
+    });
+    unawaited(_load());
+  }
+
   Future<void> _load() async {
     final generation = ++_generation;
     setState(() {
@@ -63,20 +178,17 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     });
     try {
       await widget.repository.cancelRecommendations();
-      final page = await widget.repository
-          .recommendations('short_play')
-          .timeout(const Duration(seconds: 25));
-      final pool = page.items;
+      final (ranked, hasMore) = await _fetchRanked();
       if (!mounted || generation != _generation) return;
-      final ranked = _profile().rank(pool, seed: freshFeedSeed());
+      if (ranked.isEmpty) throw StateError('推荐暂时无法加载');
       setState(() {
         _items = ranked;
         _current = 0;
         _loading = false;
         _pageShownAt = DateTime.now();
       });
-      if (ranked.isNotEmpty) unawaited(_prepare(0));
-      if (page.hasMore) unawaited(_loadMore());
+      unawaited(_prepare(0));
+      if (hasMore) unawaited(_loadMore());
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -88,17 +200,13 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
 
   Future<void> _loadMore() async {
     if (_loadingMore || _loading) return;
+    final generation = _generation;
     _loadingMore = true;
     try {
-      final page = await widget.repository
-          .recommendations('short_play', more: true)
-          .timeout(const Duration(seconds: 25));
-      if (!mounted) return;
+      final (ranked, _) = await _fetchRanked(more: true);
+      if (!mounted || generation != _generation) return;
       final known = _items.map((item) => item.id).toSet();
-      final fresh = _profile()
-          .rank(page.items, seed: freshFeedSeed())
-          .where((item) => !known.contains(item.id))
-          .toList();
+      final fresh = ranked.where((item) => !known.contains(item.id)).toList();
       if (fresh.isNotEmpty) setState(() => _items = [..._items, ...fresh]);
     } catch (_) {
     } finally {
@@ -147,8 +255,70 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     if (index >= _items.length - 3) unawaited(_loadMore());
   }
 
+  Widget _topTabs() {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final tab in _FeedTab.values)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _selectTab(tab),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        tab.label,
+                        style: TextStyle(
+                          color: tab == _tab ? Colors.white : Colors.white70,
+                          fontSize: 17,
+                          fontWeight: tab == _tab
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          shadows: const [Shadow(blurRadius: 6)],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        width: 22,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: tab == _tab
+                              ? const Color(0xFFFF2C55)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _buildBody(),
+        Positioned(top: 0, left: 0, right: 0, child: _topTabs()),
+      ],
+    );
+  }
+
+  Widget _buildBody() {
     if (_loading) {
       return const ColoredBox(
         color: Colors.black,
