@@ -14,7 +14,7 @@ val dartDefines = providers.gradleProperty("dart-defines").orNull.orEmpty()
     }
 val allSources = dartDefines["ALL_SOURCES"] == "true"
 val android6Compatibility = dartDefines["ANDROID6_COMPAT"] == "true"
-val editionLabel = if (allSources) "真果鉴" else "红果鉴"
+val editionLabel = if (allSources) "真果鉴" else "红果"
 val appLabel = editionLabel + if (android6Compatibility) "兼容版" else ""
 val appId = when {
     android6Compatibility -> "com.duanju.duanju_app.android6"

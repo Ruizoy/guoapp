@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'catalog_filters.dart';
 import 'app_layout.dart';
+import 'content_filter.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -93,7 +94,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       );
       if (!mounted || generation != _generation) return;
       setState(() {
-        _items = page.items;
+        _items = withoutAdultDramas(page.items);
         _hasMore = page.hasMore;
         _error = page.warning.isEmpty ? null : page.warning;
         _loading = _more = false;

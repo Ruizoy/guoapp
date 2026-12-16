@@ -669,6 +669,8 @@ class NativeRepository extends AppRepository {
             ? 20
             : action == 'libraryImport'
             ? 180
+            : action == 'recommendations'
+            ? 100
             : 70,
       );
       final encoded = await _invokeNative(body, limit);

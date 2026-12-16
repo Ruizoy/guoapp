@@ -67,12 +67,19 @@ class NetworkExit {
       hint = '站源要求浏览器验证，当前网络出口被判定为可疑';
     } else if (_tlsSignals.any(lower.contains)) {
       hint = '站源重置了连接，当前网络出口被拒绝';
-    } else if (lower.contains('timeout') || raw.contains('超时')) {
-      hint = '连接站源超时';
+    } else if (lower.contains('timeout') ||
+        lower.contains('deadline exceeded') ||
+        lower.contains('context canceled') ||
+        raw.contains('超时')) {
+      hint = '连接站源超时，网络有点慢';
     } else {
       return raw;
     }
-    return '$raw\n$hint。切换代理节点或换一条网络后重试，同一出口反复重试不会恢复。';
+    final shown =
+        lower.contains('deadline') || lower.contains('context canceled')
+        ? '加载超时'
+        : raw;
+    return '$shown\n$hint。切换代理节点或换一条网络后重试，同一出口反复重试不会恢复。';
   }
 
   static Future<bool> active() async {

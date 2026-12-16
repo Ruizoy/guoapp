@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'content_filter.dart';
 import 'core_bridge.dart';
 import 'detail_screen.dart';
 import 'follow_state.dart';
@@ -126,20 +127,24 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
   }
 
   Future<CatalogPage?> _fetch(String genre, {bool more = false}) async {
-    try {
-      return await widget.repository
-          .recommendations(genre, more: more)
-          .timeout(const Duration(seconds: 25));
-    } catch (_) {
-      return null;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await widget.repository
+            .recommendations(genre, more: more)
+            .timeout(const Duration(seconds: 40));
+      } catch (_) {
+        if (attempt == 2) return null;
+        await Future<void>.delayed(Duration(seconds: attempt + 1));
+      }
     }
+    return null;
   }
 
   Future<(List<Drama>, bool)> _fetchRanked({bool more = false}) async {
     final profile = _profile();
     List<Drama> rank(CatalogPage? page) => page == null
         ? const []
-        : profile.rank(page.items, seed: freshFeedSeed());
+        : profile.rank(withoutAdultDramas(page.items), seed: freshFeedSeed());
     switch (_tab) {
       case _FeedTab.comic:
         final page = await _fetch(_comicGenre, more: more);
@@ -180,7 +185,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
       await widget.repository.cancelRecommendations();
       final (ranked, hasMore) = await _fetchRanked();
       if (!mounted || generation != _generation) return;
-      if (ranked.isEmpty) throw StateError('推荐暂时无法加载');
+      if (ranked.isEmpty) throw StateError('网络有点慢，推荐没加载出来，点重试再试一次');
       setState(() {
         _items = ranked;
         _current = 0;
@@ -193,7 +198,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _error = '网络有点慢，推荐没加载出来，点重试再试一次';
       });
     }
   }
