@@ -9,6 +9,7 @@ import 'app_update.dart';
 import 'app_bottom_navigation.dart';
 import 'app_notice.dart';
 import 'glass_panel.dart';
+import 'content_filter.dart';
 import 'core_bridge.dart';
 import 'catalog_filters.dart';
 import 'catalog_browser.dart';
@@ -145,7 +146,9 @@ class _HomeScreenState extends State<HomeScreen> {
     CatalogCategory.all,
     if (_group.id == 'hongguo')
       const CatalogCategory(_recommendationCategory, '推荐'),
-    ..._categories.where((entry) => entry.id.isNotEmpty),
+    ..._categories.where(
+      (entry) => entry.id.isNotEmpty && !isAdultText(entry.name),
+    ),
   ];
 
   Future<void> _loadCategories({
@@ -755,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted || generation != _generation) return;
       if (partial && result.items.length <= _items.length) return;
       setState(() {
-        _items = result.items;
+        _items = withoutAdultDramas(result.items);
         _hasMore = result.hasMore;
         _submittedQuery = query;
         _loading = partial || (cached && !result.fresh);
@@ -847,7 +850,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!mounted || generation != _generation || !timer.isActive) return;
         if (page.items.isEmpty || page.items.length <= _items.length) return;
         setState(() {
-          _items = page.items;
+          _items = withoutAdultDramas(page.items);
           _submittedQuery = query;
           _loading = true;
           _error = null;
@@ -1168,6 +1171,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ];
         final scaffold = Scaffold(
+          backgroundColor: _tab == _tabRecommend && !desktop && !television
+              ? Colors.black
+              : null,
           appBar: _tab == _tabRecommend && !desktop && !television
               ? null
               : AppBar(
@@ -1342,7 +1348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
           body: SafeArea(
             top: false,
-            bottom: !glass,
+            bottom: !glass && _tab != _tabRecommend,
             child: Row(
               children: [
                 if (television) ...[
@@ -1506,7 +1512,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? null
               : _selectionMode
               ? _selectionBar(glass: glass)
-              : glass
+              : glass && _tab != _tabRecommend
               ? AnimatedSlide(
                   offset: bottomBarHidden ? const Offset(0, 1.4) : Offset.zero,
                   duration: const Duration(milliseconds: 240),
