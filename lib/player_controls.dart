@@ -65,6 +65,7 @@ class PlayerControls extends StatefulWidget {
     this.danmakuStatus = '',
     this.swipeEnabled = false,
     this.panelOpen = false,
+    this.feedMode = false,
     this.onSeek,
     this.onDanmaku,
     this.onRetryDanmaku,
@@ -105,6 +106,7 @@ class PlayerControls extends StatefulWidget {
   final String danmakuStatus;
   final bool swipeEnabled;
   final bool panelOpen;
+  final bool feedMode;
   final Future<void> Function(Duration)? onSeek;
   final Future<void> Function()? onDanmaku;
   final Future<void> Function()? onRetryDanmaku;
@@ -338,7 +340,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                 widget.onFocusSurface();
                 widget.interactions.pointerDown(
                   event,
-                  swipeEnabled: widget.swipeEnabled,
+                  swipeEnabled: widget.swipeEnabled && !widget.feedMode,
                   height: constraints.maxHeight,
                   width: constraints.maxWidth,
                 );
@@ -393,7 +395,8 @@ class _PlayerControlsState extends State<PlayerControls> {
                         ),
                         child: Stack(
                           children: [
-                            if (widget.fullscreen || widget.swipeEnabled)
+                            if (!widget.feedMode &&
+                                (widget.fullscreen || widget.swipeEnabled))
                               _topBar(),
                             if (!state.buffering &&
                                 widget.enabled &&
@@ -431,7 +434,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 0,
+      bottom: widget.feedMode ? MediaQuery.paddingOf(context).bottom + 68 : 0,
       child: IgnorePointer(
         child: SizedBox(
           height: 2.5,
@@ -564,7 +567,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     final width = constraints.maxWidth;
     final fullscreen = widget.fullscreen;
     final mobile = widget.swipeEnabled;
-    final showEpisodes = fullscreen;
+    final showEpisodes = fullscreen && !widget.feedMode;
     final showSpeedQuality =
         mobile || fullscreen && width >= 720 || !fullscreen && width >= 560;
     final showPush =
@@ -612,6 +615,9 @@ class _PlayerControlsState extends State<PlayerControls> {
   }
 
   double _bottomChromeInset() {
+    if (widget.feedMode) {
+      return MediaQuery.paddingOf(context).bottom + 160;
+    }
     if (widget.fullscreen) {
       return (MediaQuery.viewPaddingOf(context).bottom + 24).clamp(64.0, 104.0);
     }
@@ -970,7 +976,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       ),
       if (widget.onPush != null)
         _lanPushTool(const ValueKey('fullscreen-lan-push')),
-      if (fullscreen)
+      if (fullscreen && !widget.feedMode)
         _toolIcon(
           key: const ValueKey('player-episodes'),
           tooltip: '选集',

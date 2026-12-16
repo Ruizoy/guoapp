@@ -60,6 +60,7 @@ class PlayerScreen extends StatefulWidget {
     this.videoBuilder,
     this.handoff,
     this.searchKeyword = '',
+    this.feedMode = false,
   });
   final DramaDetail detail;
   final int initialIndex;
@@ -71,6 +72,7 @@ class PlayerScreen extends StatefulWidget {
   final LocalStore store;
   final LanIncomingPlayback? handoff;
   final String searchKeyword;
+  final bool feedMode;
   @visibleForTesting
   final Player Function()? playerFactory;
   @visibleForTesting
@@ -1843,10 +1845,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           skipTraversal: _television,
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            backgroundColor: fullscreen || pictureInPicture
+            backgroundColor: fullscreen || pictureInPicture || widget.feedMode
                 ? Colors.black
                 : theme.scaffoldBackgroundColor,
-            appBar: pictureInPicture || fullscreen || _mobile
+            appBar: pictureInPicture || fullscreen || _mobile || widget.feedMode
                 ? null
                 : AppBar(
                     title: Text(
@@ -1862,7 +1864,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                       ),
                     ],
                   ),
-            body: pictureInPicture
+            body: pictureInPicture || widget.feedMode
                 ? _videoPane(context)
                 : SafeArea(
                     top: false,
@@ -1961,6 +1963,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             enabled: !_loading && _error == null,
             enhancement: _enhancementForUi,
             panelOpen: _panelOpen,
+            feedMode: widget.feedMode,
             fullscreen: _showFullscreen,
             showOnPlaybackReady: _showControlsOnPlaybackReady,
             title: title,
@@ -2045,7 +2048,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               ] else
                 Video(
                   controller: _video!,
-                  fit: BoxFit.contain,
+                  fit: widget.feedMode ? BoxFit.cover : BoxFit.contain,
                   wakelock: false,
                   controls: (_) => layeredControls,
                 ),

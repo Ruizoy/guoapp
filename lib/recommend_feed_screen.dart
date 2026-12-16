@@ -371,6 +371,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
                 ),
                 repository: widget.repository,
                 store: widget.store,
+                feedMode: true,
               )
             else if (drama.cover.isNotEmpty)
               Image.network(
@@ -380,7 +381,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
               ),
             Positioned(
               right: 12,
-              bottom: 190,
+              bottom: 250,
               child: AnimatedBuilder(
                 animation: widget.store,
                 builder: (context, _) {
