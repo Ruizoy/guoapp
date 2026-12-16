@@ -78,6 +78,8 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
   List<Drama> _items = [];
   int _current = 0;
   bool _loading = true;
+  bool _scrolling = false;
+  DateTime _scrollEndedAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _loadingMore = false;
   String? _error;
   DateTime _pageShownAt = DateTime.now();
@@ -361,6 +363,11 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
   }
 
   void _openDetail(Drama drama) {
+    if (_scrolling ||
+        DateTime.now().difference(_scrollEndedAt) <
+            const Duration(milliseconds: 350)) {
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DetailScreen(
@@ -408,210 +415,225 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
         ),
       );
     }
-    return PageView.builder(
-      controller: _pageController,
-      scrollDirection: Axis.vertical,
-      itemCount: _items.length,
-      onPageChanged: _onPageChanged,
-      itemBuilder: (context, index) {
-        final drama = _items[index];
-        final detail = _details[drama.id];
-        final active = index == _current && detail != null;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Colors.black),
-            if (active)
-              PlayerScreen(
-                key: ValueKey('feed-player-${drama.id}'),
-                detail: detail,
-                initialIndex: resumeEpisodeIndex(
-                  detail.episodes,
-                  widget.store.watched(drama.id),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification) {
+          _scrolling = true;
+        } else if (notification is ScrollEndNotification) {
+          _scrolling = false;
+          _scrollEndedAt = DateTime.now();
+        }
+        return false;
+      },
+      child: PageView.builder(
+        controller: _pageController,
+        scrollDirection: Axis.vertical,
+        allowImplicitScrolling: true,
+        physics: const PageScrollPhysics(),
+        itemCount: _items.length,
+        onPageChanged: _onPageChanged,
+        itemBuilder: (context, index) {
+          final drama = _items[index];
+          final detail = _details[drama.id];
+          final active = index == _current && detail != null;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Colors.black),
+              if (active)
+                PlayerScreen(
+                  key: ValueKey('feed-player-${drama.id}'),
+                  detail: detail,
+                  initialIndex: resumeEpisodeIndex(
+                    detail.episodes,
+                    widget.store.watched(drama.id),
+                  ),
+                  repository: widget.repository,
+                  store: widget.store,
+                  feedMode: true,
+                )
+              else if (drama.cover.isNotEmpty)
+                Image.network(
+                  drama.cover,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
-                repository: widget.repository,
-                store: widget.store,
-                feedMode: true,
-              )
-            else if (drama.cover.isNotEmpty)
-              Image.network(
-                drama.cover,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            Positioned(
-              right: 10,
-              bottom: 150,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedBuilder(
-                    animation: widget.store,
-                    builder: (context, _) {
-                      final favorite = widget.store.isFavorite(drama.id);
-                      return _railButton(
-                        favorite ? Icons.star : Icons.star_border,
-                        '',
-                        color: favorite
-                            ? const Color(0xFFFFC107)
-                            : Colors.white,
-                        onTap: () => widget.store.toggleFavorite(drama),
-                      );
-                    },
-                  ),
-                  _railButton(Icons.mode_comment, ''),
-                  _railButton(
-                    _liked.contains(drama.id)
-                        ? Icons.favorite
-                        : Icons.favorite_border,
-                    '',
-                    color: _liked.contains(drama.id)
-                        ? const Color(0xFFFF2C55)
-                        : Colors.white,
-                    onTap: () => setState(() {
-                      _liked.contains(drama.id)
-                          ? _liked.remove(drama.id)
-                          : _liked.add(drama.id);
-                    }),
-                  ),
-                  _railButton(Icons.reply, '分享'),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 14,
-              right: 76,
-              bottom: 138,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                    onTap: () => _openDetail(drama),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            drama.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              shadows: [Shadow(blurRadius: 6)],
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.chevron_right,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ],
+              Positioned(
+                right: 10,
+                bottom: 150,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: widget.store,
+                      builder: (context, _) {
+                        final favorite = widget.store.isFavorite(drama.id);
+                        return _railButton(
+                          favorite ? Icons.star : Icons.star_border,
+                          '',
+                          color: favorite
+                              ? const Color(0xFFFFC107)
+                              : Colors.white,
+                          onTap: () => widget.store.toggleFavorite(drama),
+                        );
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final tag in [
-                        drama.category,
-                        ...drama.tags,
-                      ].where((t) => t.isNotEmpty).take(3))
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            tag,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
+                    _railButton(Icons.mode_comment, ''),
+                    _railButton(
+                      _liked.contains(drama.id)
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      '',
+                      color: _liked.contains(drama.id)
+                          ? const Color(0xFFFF2C55)
+                          : Colors.white,
+                      onTap: () => setState(() {
+                        _liked.contains(drama.id)
+                            ? _liked.remove(drama.id)
+                            : _liked.add(drama.id);
+                      }),
+                    ),
+                    _railButton(Icons.reply, '分享'),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 14,
+                right: 76,
+                bottom: 138,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _openDetail(drama),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              drama.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                shadows: [Shadow(blurRadius: 6)],
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: () => setState(() {
-                      _expanded.contains(drama.id)
-                          ? _expanded.remove(drama.id)
-                          : _expanded.add(drama.id);
-                    }),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text:
-                                '第${(detail == null ? 0 : resumeEpisodeIndex(detail.episodes, widget.store.watched(drama.id))) + 1}集 | ${drama.description.isNotEmpty ? drama.description : (detail?.drama.description ?? '')} ',
-                          ),
-                          TextSpan(
-                            text: _expanded.contains(drama.id) ? '收起' : '展开',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white,
+                            size: 22,
                           ),
                         ],
                       ),
-                      maxLines: _expanded.contains(drama.id) ? 4 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        shadows: [Shadow(blurRadius: 6)],
-                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 76,
-              child: GestureDetector(
-                onTap: () => _openDetail(drama),
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2A2A2A),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.play_circle_fill,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '观看完整${_isComicDrama(drama) == true ? '漫剧' : '剧'} · 全${detail?.episodes.length ?? drama.episodes}集',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in [
+                          drama.category,
+                          ...drama.tags,
+                        ].where((t) => t.isNotEmpty).take(3))
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              tag,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        _expanded.contains(drama.id)
+                            ? _expanded.remove(drama.id)
+                            : _expanded.add(drama.id);
+                      }),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text:
+                                  '第${(detail == null ? 0 : resumeEpisodeIndex(detail.episodes, widget.store.watched(drama.id))) + 1}集 | ${drama.description.isNotEmpty ? drama.description : (detail?.drama.description ?? '')} ',
+                            ),
+                            TextSpan(
+                              text: _expanded.contains(drama.id) ? '收起' : '展开',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: _expanded.contains(drama.id) ? 4 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          shadows: [Shadow(blurRadius: 6)],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: Colors.white70),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 76,
+                child: GestureDetector(
+                  onTap: () => _openDetail(drama),
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2A2A2A),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.play_circle_fill,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '观看完整${_isComicDrama(drama) == true ? '漫剧' : '剧'} · 全${detail?.episodes.length ?? drama.episodes}集',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: Colors.white70),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }

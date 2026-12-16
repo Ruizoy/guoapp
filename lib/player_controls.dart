@@ -133,8 +133,8 @@ class _PlayerControlsState extends State<PlayerControls> {
   @override
   void initState() {
     super.initState();
-    _visible = widget.showOnPlaybackReady;
-    _suppressAutoPlaybackStart = !widget.showOnPlaybackReady;
+    _visible = widget.feedMode ? false : widget.showOnPlaybackReady;
+    _suppressAutoPlaybackStart = widget.feedMode || !widget.showOnPlaybackReady;
     _lastPlaying = widget.player.state.playing;
     for (final stream in [
       widget.player.stream.duration,
@@ -166,12 +166,12 @@ class _PlayerControlsState extends State<PlayerControls> {
         _lastPlaying = playing;
         if (!mounted || !widget.enabled) return;
         if (!playing) {
-          _show();
+          if (!widget.feedMode) _show();
         } else if (!wasPlaying) {
           if (_suppressAutoPlaybackStart) {
             _suppressAutoPlaybackStart = false;
             _scheduleHide();
-          } else {
+          } else if (!widget.feedMode) {
             _show();
           }
         }
@@ -198,7 +198,8 @@ class _PlayerControlsState extends State<PlayerControls> {
         _visible = false;
       }
       if (widget.enabled && !oldWidget.enabled) {
-        if (widget.showOnPlaybackReady || !widget.player.state.playing) {
+        if (!widget.feedMode &&
+            (widget.showOnPlaybackReady || !widget.player.state.playing)) {
           _visible = true;
         } else {
           _visible = false;
@@ -227,7 +228,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       widget.enabled &&
       !widget.panelOpen &&
       !_panelActive &&
-      widget.player.state.playing &&
+      (widget.feedMode || widget.player.state.playing) &&
       !widget.player.state.buffering &&
       _seekValue == null;
 
@@ -235,7 +236,9 @@ class _PlayerControlsState extends State<PlayerControls> {
     _hideTimer?.cancel();
     _hideTimer = null;
     if (!_canAutoHide) return;
-    final delay = Duration(seconds: widget.fullscreen ? 4 : 3);
+    final delay = Duration(
+      seconds: widget.feedMode ? 3 : (widget.fullscreen ? 4 : 3),
+    );
     _hideTimer = Timer(delay, () {
       _hideTimer = null;
       if (mounted && _canAutoHide) {
@@ -307,6 +310,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       !_chromeVisible && widget.player.state.duration > Duration.zero;
 
   bool get _chromeVisible {
+    if (widget.feedMode) return _visible || widget.panelOpen;
     final state = widget.player.state;
     if (!widget.showOnPlaybackReady &&
         (!widget.enabled || !state.playing || state.buffering)) {
@@ -327,7 +331,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     final buffered = state.buffer.inMilliseconds / 1000;
     final visible = _chromeVisible;
     return MouseRegion(
-      onHover: (_) => _show(),
+      onHover: widget.feedMode ? null : (_) => _show(),
       cursor: visible ? SystemMouseCursors.basic : SystemMouseCursors.none,
       child: LayoutBuilder(
         builder: (context, constraints) => Stack(
