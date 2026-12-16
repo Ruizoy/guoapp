@@ -34,22 +34,29 @@ class AppBottomNavigation extends StatelessWidget {
               children: [
                 for (final (index, destination) in destinations.indexed)
                   Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        onDestinationSelected(index);
-                      },
-                      child: Center(
-                        child: Text(
-                          destination.label,
-                          style: TextStyle(
-                            color: index == selectedIndex
-                                ? Colors.white
-                                : Colors.white54,
-                            fontSize: 17,
-                            fontWeight: index == selectedIndex
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      selected: index == selectedIndex,
+                      label: destination.label,
+                      child: InkWell(
+                        key: ValueKey('hongguo-bottom-nav-$index'),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onDestinationSelected(index);
+                        },
+                        child: Center(
+                          child: Text(
+                            destination.label,
+                            style: TextStyle(
+                              color: index == selectedIndex
+                                  ? Colors.white
+                                  : Colors.white54,
+                              fontSize: 17,
+                              fontWeight: index == selectedIndex
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),

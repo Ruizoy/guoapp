@@ -62,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _tabLive = 4;
   static const _tabDownloads = 5;
   static const _tabRecommend = 6;
+  static const _tabMine = 7;
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _prefetch = CatalogPrefetchScheduler();
@@ -1136,6 +1137,15 @@ class _HomeScreenState extends State<HomeScreen> {
             !_showRecommendations &&
             !_selectionMode &&
             _bottomBarHidden;
+        final hongguoBottomTabs = [
+          _tabRecommend,
+          _tabHistory,
+          _tabFollow,
+          _tabMine,
+        ];
+        final hongguoBottomIndex = hongguoBottomTabs.indexOf(_tab);
+        final useHongguoBottomNavigation =
+            !desktop && !television && hongguoBottomIndex >= 0;
         final destinations = [
           NavigationDestination(
             icon: Icon(Icons.play_circle_outline_rounded),
@@ -1174,7 +1184,10 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: _tab == _tabRecommend && !desktop && !television
               ? Colors.black
               : null,
-          appBar: _tab == _tabRecommend && !desktop && !television
+          appBar:
+              (_tab == _tabRecommend || _tab == _tabMine) &&
+                  !desktop &&
+                  !television
               ? null
               : AppBar(
                   toolbarHeight: television ? 64 : null,
@@ -1247,8 +1260,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       : Text(switch (_tab) {
                           _tabRecommend => '推荐',
                           _tabFeed => '在看',
-                          _tabFollow => '追剧',
+                          _tabFollow => '收藏',
                           _tabHistory => '历史',
+                          _tabMine => '我的',
                           _tabLive => '直播',
                           _tabDownloads => '下载',
                           _ => appEditionName(widget.store.fullMode),
@@ -1348,7 +1362,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
           body: SafeArea(
             top: false,
-            bottom: !glass && _tab != _tabRecommend,
+            bottom:
+                _tab != _tabRecommend && (!glass || useHongguoBottomNavigation),
             child: Row(
               children: [
                 if (television) ...[
@@ -1475,6 +1490,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? () => _navKey.currentState?.focusCurrent()
                                   : null,
                             )
+                          : _tab == _tabMine
+                          ? ProfilesScreen(
+                              key: const ValueKey('mine-tab'),
+                              store: widget.store,
+                              repository: widget.repository,
+                            )
                           : _tab == _tabDownloads
                           ? DownloadsScreen(
                               repository: widget.repository,
@@ -1507,12 +1528,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           extendBody:
-              glass || (_tab == _tabRecommend && !desktop && !television),
+              (_tab == _tabRecommend && !desktop && !television) ||
+              (glass && !useHongguoBottomNavigation),
           bottomNavigationBar: desktop || television
               ? null
               : _selectionMode
               ? _selectionBar(glass: glass)
-              : glass && _tab != _tabRecommend
+              : glass && !useHongguoBottomNavigation
               ? AnimatedSlide(
                   offset: bottomBarHidden ? const Offset(0, 1.4) : Offset.zero,
                   duration: const Duration(milliseconds: 240),
@@ -1542,18 +1564,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 )
-              : _tab == _tabRecommend
+              : useHongguoBottomNavigation
               ? AppBottomNavigation(
                   hongguoStyle: true,
-                  selectedIndex: 0,
-                  onDestinationSelected: (index) {
-                    if (index == 1) _changeTab(_tabDiscover);
-                    if (index == 3) _changeTab(_tabHistory);
-                  },
+                  selectedIndex: hongguoBottomIndex,
+                  onDestinationSelected: (index) =>
+                      _changeTab(hongguoBottomTabs[index]),
                   destinations: const [
                     NavigationDestination(icon: SizedBox.shrink(), label: '首页'),
-                    NavigationDestination(icon: SizedBox.shrink(), label: '剧场'),
-                    NavigationDestination(icon: SizedBox.shrink(), label: '商城'),
+                    NavigationDestination(icon: SizedBox.shrink(), label: '历史'),
+                    NavigationDestination(icon: SizedBox.shrink(), label: '收藏'),
                     NavigationDestination(icon: SizedBox.shrink(), label: '我的'),
                   ],
                 )
