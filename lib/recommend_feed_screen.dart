@@ -379,6 +379,32 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     );
   }
 
+  Future<void> _openFull(Drama drama) async {
+    if (_scrolling ||
+        DateTime.now().difference(_scrollEndedAt) <
+            const Duration(milliseconds: 350)) {
+      return;
+    }
+    var detail = _details[drama.id];
+    detail ??= await widget.repository.detail(drama);
+    if (!mounted) return;
+    _details[drama.id] = detail;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(
+          detail: detail!,
+          initialIndex: resumeEpisodeIndex(
+            detail.episodes,
+            widget.store.watched(drama.id),
+          ),
+          repository: widget.repository,
+          store: widget.store,
+          fullMode: true,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -429,7 +455,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
         controller: _pageController,
         scrollDirection: Axis.vertical,
         allowImplicitScrolling: true,
-        physics: const PageScrollPhysics(),
+        physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),
         itemCount: _items.length,
         onPageChanged: _onPageChanged,
         itemBuilder: (context, index) {
@@ -598,7 +624,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
                 right: 12,
                 bottom: 76,
                 child: GestureDetector(
-                  onTap: () => _openDetail(drama),
+                  onTap: () => _openFull(drama),
                   child: Container(
                     height: 48,
                     padding: const EdgeInsets.symmetric(horizontal: 14),

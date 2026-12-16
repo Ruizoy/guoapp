@@ -61,6 +61,7 @@ class PlayerScreen extends StatefulWidget {
     this.handoff,
     this.searchKeyword = '',
     this.feedMode = false,
+    this.fullMode = false,
   });
   final DramaDetail detail;
   final int initialIndex;
@@ -73,6 +74,7 @@ class PlayerScreen extends StatefulWidget {
   final LanIncomingPlayback? handoff;
   final String searchKeyword;
   final bool feedMode;
+  final bool fullMode;
   @visibleForTesting
   final Player Function()? playerFactory;
   @visibleForTesting
@@ -1845,10 +1847,19 @@ class _PlayerScreenState extends State<PlayerScreen>
           skipTraversal: _television,
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            backgroundColor: fullscreen || pictureInPicture || widget.feedMode
+            backgroundColor:
+                fullscreen ||
+                    pictureInPicture ||
+                    widget.feedMode ||
+                    widget.fullMode
                 ? Colors.black
                 : theme.scaffoldBackgroundColor,
-            appBar: pictureInPicture || fullscreen || _mobile || widget.feedMode
+            appBar:
+                pictureInPicture ||
+                    fullscreen ||
+                    _mobile ||
+                    widget.feedMode ||
+                    widget.fullMode
                 ? null
                 : AppBar(
                     title: Text(
@@ -1866,6 +1877,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
             body: pictureInPicture || widget.feedMode
                 ? _videoPane(context)
+                : widget.fullMode
+                ? _fullPlayPane(context)
                 : SafeArea(
                     top: false,
                     bottom: !fullscreen,
@@ -1963,7 +1976,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             enabled: !_loading && _error == null,
             enhancement: _enhancementForUi,
             panelOpen: _panelOpen,
-            feedMode: widget.feedMode,
+            feedMode: widget.feedMode || widget.fullMode,
             fullscreen: _showFullscreen,
             showOnPlaybackReady: _showControlsOnPlaybackReady,
             title: title,
@@ -2148,6 +2161,289 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
             ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _fullPlayPane(BuildContext context) {
+    final drama = widget.detail.drama;
+    final episodes = widget.detail.episodes;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Colors.black),
+        _videoPane(context),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: _back,
+                  icon: const Icon(Icons.chevron_left, color: Colors.white),
+                ),
+                Text(
+                  '第${episodes[_index].number}集',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '${_speed.toStringAsFixed(_speed % 1 == 0 ? 1 : 2)}x',
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+                const SizedBox(width: 16),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 14,
+          right: 76,
+          bottom: 86,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                drama.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '第${episodes[_index].number}集 | ${drama.description}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 24,
+          child: GestureDetector(
+            onTap: _showEpisodeSheet,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2A2A2A),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '选集 · 全${episodes.length}集 · 免费观看',
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_up, color: Colors.white70),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showEpisodeSheet() {
+    final drama = widget.detail.drama;
+    final episodes = widget.detail.episodes;
+    var range = _index ~/ 30;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final start = range * 30;
+          final end = (start + 30).clamp(0, episodes.length);
+          return SafeArea(
+            top: false,
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * .72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                    child: Row(
+                      children: [
+                        if (drama.cover.isNotEmpty)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.network(
+                              drama.cover,
+                              width: 44,
+                              height: 58,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox(width: 44, height: 58),
+                            ),
+                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                drama.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '全${episodes.length}集',
+                                style: const TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Text('简介', style: TextStyle(color: Colors.black54)),
+                        SizedBox(width: 24),
+                        Text(
+                          '选集',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        for (var r = 0; r * 30 < episodes.length; r++)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 18),
+                            child: GestureDetector(
+                              onTap: () => setSheetState(() => range = r),
+                              child: Text(
+                                '${r * 30 + 1}-${((r + 1) * 30).clamp(0, episodes.length)}',
+                                style: TextStyle(
+                                  color: r == range
+                                      ? Colors.black
+                                      : Colors.black45,
+                                  fontWeight: r == range
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: GridView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 6,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            childAspectRatio: 1.15,
+                          ),
+                      itemCount: end - start,
+                      itemBuilder: (context, i) {
+                        final index = start + i;
+                        final current = index == _index;
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            if (index != _index) unawaited(_play(index));
+                          },
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: current
+                                  ? const Color(0xFFFFF1E6)
+                                  : const Color(0xFFF5F5F5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${episodes[index].number}',
+                              style: TextStyle(
+                                color: current
+                                    ? const Color(0xFFFF6A00)
+                                    : Colors.black87,
+                                fontWeight: current
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: AnimatedBuilder(
+                      animation: widget.store,
+                      builder: (context, _) {
+                        final favorite = widget.store.isFavorite(drama.id);
+                        return FilledButton.icon(
+                          onPressed: () => widget.store.toggleFavorite(drama),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF7A1A),
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          icon: Icon(
+                            favorite ? Icons.star : Icons.star_border,
+                            color: Colors.white,
+                          ),
+                          label: Text(
+                            favorite ? '已收藏' : '收藏',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
