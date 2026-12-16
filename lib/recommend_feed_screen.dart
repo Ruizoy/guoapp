@@ -12,9 +12,10 @@ import 'player_screen.dart';
 import 'preference_profile.dart';
 
 enum _FeedTab {
-  recommend('推荐'),
+  follow('关注'),
   comic('漫剧'),
-  live('真人');
+  live('真人剧'),
+  recommend('推荐');
 
   const _FeedTab(this.label);
   final String label;
@@ -82,6 +83,8 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
   DateTime _pageShownAt = DateTime.now();
   int _generation = 0;
   _FeedTab _tab = _FeedTab.recommend;
+  final _liked = <String>{};
+  final _expanded = <String>{};
 
   @override
   void initState() {
@@ -146,6 +149,11 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
         ? const []
         : profile.rank(withoutAdultDramas(page.items), seed: freshFeedSeed());
     switch (_tab) {
+      case _FeedTab.follow:
+        return (
+          profile.rank(widget.store.favorites, seed: freshFeedSeed()),
+          false,
+        );
       case _FeedTab.comic:
         final page = await _fetch(_comicGenre, more: more);
         return (rank(page), page?.hasMore ?? false);
@@ -264,17 +272,18 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            const Icon(Icons.menu, color: Colors.white, size: 26),
+            const Spacer(),
             for (final tab in _FeedTab.values)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _selectTab(tab),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 13,
                     vertical: 6,
                   ),
                   child: Column(
@@ -283,21 +292,21 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
                       Text(
                         tab.label,
                         style: TextStyle(
-                          color: tab == _tab ? Colors.white : Colors.white70,
-                          fontSize: 17,
+                          color: tab == _tab ? Colors.white : Colors.white60,
+                          fontSize: 18,
                           fontWeight: tab == _tab
                               ? FontWeight.w700
                               : FontWeight.w500,
                           shadows: const [Shadow(blurRadius: 6)],
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Container(
-                        width: 22,
+                        width: 24,
                         height: 3,
                         decoration: BoxDecoration(
                           color: tab == _tab
-                              ? const Color(0xFFFF2C55)
+                              ? Colors.white
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(2),
                         ),
@@ -306,7 +315,58 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
                   ),
                 ),
               ),
+            const Spacer(),
+            const Icon(Icons.search, color: Colors.white, size: 27),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _railButton(
+    IconData icon,
+    String label, {
+    VoidCallback? onTap,
+    Color color = Colors.white,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              color: color,
+              size: 36,
+              shadows: const [Shadow(blurRadius: 8)],
+            ),
+            if (label.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  shadows: [Shadow(blurRadius: 6)],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(Drama drama) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailScreen(
+          drama: drama,
+          repository: widget.repository,
+          store: widget.store,
         ),
       ),
     );
@@ -376,68 +436,176 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
             else if (drama.cover.isNotEmpty)
               Image.network(
                 drama.cover,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             Positioned(
-              right: 12,
-              bottom: 250,
-              child: AnimatedBuilder(
-                animation: widget.store,
-                builder: (context, _) {
-                  final favorite = widget.store.isFavorite(drama.id);
-                  return IconButton.filled(
-                    onPressed: () => widget.store.toggleFavorite(drama),
-                    icon: Icon(
-                      favorite ? Icons.favorite : Icons.favorite_border,
-                    ),
-                  );
-                },
+              right: 10,
+              bottom: 150,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedBuilder(
+                    animation: widget.store,
+                    builder: (context, _) {
+                      final favorite = widget.store.isFavorite(drama.id);
+                      return _railButton(
+                        favorite ? Icons.star : Icons.star_border,
+                        '',
+                        color: favorite
+                            ? const Color(0xFFFFC107)
+                            : Colors.white,
+                        onTap: () => widget.store.toggleFavorite(drama),
+                      );
+                    },
+                  ),
+                  _railButton(Icons.mode_comment, ''),
+                  _railButton(
+                    _liked.contains(drama.id)
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    '',
+                    color: _liked.contains(drama.id)
+                        ? const Color(0xFFFF2C55)
+                        : Colors.white,
+                    onTap: () => setState(() {
+                      _liked.contains(drama.id)
+                          ? _liked.remove(drama.id)
+                          : _liked.add(drama.id);
+                    }),
+                  ),
+                  _railButton(Icons.reply, '分享'),
+                ],
               ),
             ),
             Positioned(
-              left: 16,
+              left: 14,
               right: 76,
-              bottom: 110,
-              child: InkWell(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => DetailScreen(
-                      drama: drama,
-                      repository: widget.repository,
-                      store: widget.store,
+              bottom: 138,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => _openDetail(drama),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            drama.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              shadows: [Shadow(blurRadius: 6)],
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      drama.title,
-                      maxLines: 2,
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in [
+                        drama.category,
+                        ...drama.tags,
+                      ].where((t) => t.isNotEmpty).take(3))
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            tag,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _expanded.contains(drama.id)
+                          ? _expanded.remove(drama.id)
+                          : _expanded.add(drama.id);
+                    }),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                '第${(detail == null ? 0 : resumeEpisodeIndex(detail.episodes, widget.store.watched(drama.id))) + 1}集 | ${drama.description.isNotEmpty ? drama.description : (detail?.drama.description ?? '')} ',
+                          ),
+                          TextSpan(
+                            text: _expanded.contains(drama.id) ? '收起' : '展开',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      maxLines: _expanded.contains(drama.id) ? 4 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
                         shadows: [Shadow(blurRadius: 6)],
                       ),
                     ),
-                    if (drama.tags.isNotEmpty || drama.category.isNotEmpty)
-                      Text(
-                        [
-                          drama.category,
-                          ...drama.tags.take(3),
-                        ].where((tag) => tag.isNotEmpty).join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          shadows: [Shadow(blurRadius: 6)],
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 76,
+              child: GestureDetector(
+                onTap: () => _openDetail(drama),
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A2A2A),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.play_circle_fill,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '观看完整${_isComicDrama(drama) == true ? '漫剧' : '剧'} · 全${detail?.episodes.length ?? drama.episodes}集',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                  ],
+                      const Icon(Icons.chevron_right, color: Colors.white70),
+                    ],
+                  ),
                 ),
               ),
             ),

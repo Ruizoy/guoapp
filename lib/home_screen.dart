@@ -1542,8 +1542,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 )
+              : _tab == _tabRecommend
+              ? AppBottomNavigation(
+                  hongguoStyle: true,
+                  selectedIndex: 0,
+                  onDestinationSelected: (index) {
+                    if (index == 1) _changeTab(_tabDiscover);
+                    if (index == 3) _changeTab(_tabHistory);
+                  },
+                  destinations: const [
+                    NavigationDestination(icon: SizedBox.shrink(), label: '首页'),
+                    NavigationDestination(icon: SizedBox.shrink(), label: '剧场'),
+                    NavigationDestination(icon: SizedBox.shrink(), label: '商城'),
+                    NavigationDestination(icon: SizedBox.shrink(), label: '我的'),
+                  ],
+                )
               : AppBottomNavigation(
-                  overlay: _tab == _tabRecommend,
+                  overlay: false,
                   selectedIndex: selectedTabIndex,
                   onDestinationSelected: (index) =>
                       _changeTab(tabIndexes[index]),

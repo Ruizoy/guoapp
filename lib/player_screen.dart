@@ -2048,7 +2048,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               ] else
                 Video(
                   controller: _video!,
-                  fit: widget.feedMode ? BoxFit.cover : BoxFit.contain,
+                  fit: BoxFit.contain,
                   wakelock: false,
                   controls: (_) => layeredControls,
                 ),

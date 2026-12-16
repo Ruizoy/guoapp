@@ -10,17 +10,57 @@ class AppBottomNavigation extends StatelessWidget {
     required this.onDestinationSelected,
     required this.destinations,
     this.overlay = false,
+    this.hongguoStyle = false,
   });
 
   final int? selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<NavigationDestination> destinations;
   final bool overlay;
+  final bool hongguoStyle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    if (hongguoStyle) {
+      return Material(
+        color: Colors.black,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                for (final (index, destination) in destinations.indexed)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onDestinationSelected(index);
+                      },
+                      child: Center(
+                        child: Text(
+                          destination.label,
+                          style: TextStyle(
+                            color: index == selectedIndex
+                                ? Colors.white
+                                : Colors.white54,
+                            fontSize: 17,
+                            fontWeight: index == selectedIndex
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: overlay ? Colors.transparent : theme.scaffoldBackgroundColor,
       child: SafeArea(
