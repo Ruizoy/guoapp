@@ -1500,7 +1500,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          extendBody: glass,
+          extendBody:
+              glass || (_tab == _tabRecommend && !desktop && !television),
           bottomNavigationBar: desktop || television
               ? null
               : _selectionMode
@@ -1536,6 +1537,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               : AppBottomNavigation(
+                  overlay: _tab == _tabRecommend,
                   selectedIndex: selectedTabIndex,
                   onDestinationSelected: (index) =>
                       _changeTab(tabIndexes[index]),

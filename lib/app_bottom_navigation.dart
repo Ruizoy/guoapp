@@ -9,24 +9,29 @@ class AppBottomNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.destinations,
+    this.overlay = false,
   });
 
   final int? selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final List<NavigationDestination> destinations;
+  final bool overlay;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Material(
-      color: theme.scaffoldBackgroundColor,
+      color: overlay ? Colors.transparent : theme.scaffoldBackgroundColor,
       child: SafeArea(
         top: false,
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: colors.outlineVariant, width: .5),
+              top: BorderSide(
+                color: overlay ? Colors.transparent : colors.outlineVariant,
+                width: .5,
+              ),
             ),
           ),
           child: Row(
@@ -73,7 +78,9 @@ class AppBottomNavigation extends StatelessWidget {
                                     height: 3,
                                     decoration: BoxDecoration(
                                       color: index == selectedIndex
-                                          ? colors.primary
+                                          ? (overlay
+                                                ? Colors.white
+                                                : colors.primary)
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(1.5),
                                     ),
@@ -98,7 +105,9 @@ class AppBottomNavigation extends StatelessWidget {
                                       ),
                                       data: IconThemeData(
                                         size: 24,
-                                        color: index == selectedIndex
+                                        color: overlay
+                                            ? Colors.white
+                                            : index == selectedIndex
                                             ? colors.primary
                                             : colors.onSurfaceVariant,
                                       ),
@@ -117,7 +126,9 @@ class AppBottomNavigation extends StatelessWidget {
                                       fontWeight: index == selectedIndex
                                           ? FontWeight.w700
                                           : FontWeight.w500,
-                                      color: index == selectedIndex
+                                      color: overlay
+                                          ? Colors.white
+                                          : index == selectedIndex
                                           ? colors.primary
                                           : colors.onSurfaceVariant,
                                     ),

@@ -62,19 +62,11 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
       _error = null;
     });
     try {
-      final pool = <Drama>[];
-      var page = await widget.repository.recommendations(
-        'short_play',
-        force: true,
-      );
-      pool.addAll(page.items);
-      if (page.hasMore) {
-        page = await widget.repository.recommendations(
-          'short_play',
-          more: true,
-        );
-        pool.addAll(page.items);
-      }
+      await widget.repository.cancelRecommendations();
+      final page = await widget.repository
+          .recommendations('short_play')
+          .timeout(const Duration(seconds: 25));
+      final pool = page.items;
       if (!mounted || generation != _generation) return;
       final ranked = _profile().rank(pool, seed: freshFeedSeed());
       setState(() {
@@ -84,6 +76,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
         _pageShownAt = DateTime.now();
       });
       if (ranked.isNotEmpty) unawaited(_prepare(0));
+      if (page.hasMore) unawaited(_loadMore());
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -97,10 +90,9 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
     if (_loadingMore || _loading) return;
     _loadingMore = true;
     try {
-      final page = await widget.repository.recommendations(
-        'short_play',
-        more: true,
-      );
+      final page = await widget.repository
+          .recommendations('short_play', more: true)
+          .timeout(const Duration(seconds: 25));
       if (!mounted) return;
       final known = _items.map((item) => item.id).toSet();
       final fresh = _profile()
@@ -157,16 +149,27 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return const ColoredBox(
+        color: Colors.black,
+        child: Center(child: CircularProgressIndicator(color: Colors.white)),
+      );
+    }
     if (_items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error ?? '暂无推荐'),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _load, child: const Text('换一批')),
-          ],
+      return ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error ?? '暂无推荐',
+                style: const TextStyle(color: Colors.white),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _load, child: const Text('重试')),
+            ],
+          ),
         ),
       );
     }
@@ -202,7 +205,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
               ),
             Positioned(
               right: 12,
-              bottom: 120,
+              bottom: 190,
               child: AnimatedBuilder(
                 animation: widget.store,
                 builder: (context, _) {
@@ -219,7 +222,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
             Positioned(
               left: 16,
               right: 76,
-              bottom: 28,
+              bottom: 110,
               child: InkWell(
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
