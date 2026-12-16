@@ -8,7 +8,7 @@ class BuildVariant:
 
     @property
     def name(self):
-        return '真果鉴' if self.all_sources else '红果鉴'
+        return '真果鉴' if self.all_sources else '红果'
 
     @property
     def slug(self):
