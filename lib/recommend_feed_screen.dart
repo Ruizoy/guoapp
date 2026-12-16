@@ -427,6 +427,23 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
       fit: StackFit.expand,
       children: [
         _buildBody(),
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 130,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x99000000), Colors.transparent],
+                ),
+              ),
+            ),
+          ),
+        ),
         Positioned(top: 0, left: 0, right: 0, child: _topTabs()),
       ],
     );
@@ -497,7 +514,7 @@ class _RecommendFeedScreenState extends State<RecommendFeedScreen> {
               else if (drama.cover.isNotEmpty)
                 Image.network(
                   drama.cover,
-                  fit: BoxFit.contain,
+                  fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
               Positioned(

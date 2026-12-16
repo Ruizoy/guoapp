@@ -1567,6 +1567,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : useHongguoBottomNavigation
               ? AppBottomNavigation(
                   hongguoStyle: true,
+                  transparent: _tab == _tabRecommend,
                   selectedIndex: hongguoBottomIndex,
                   onDestinationSelected: (index) =>
                       _changeTab(hongguoBottomTabs[index]),

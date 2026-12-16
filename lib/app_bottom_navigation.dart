@@ -11,6 +11,7 @@ class AppBottomNavigation extends StatelessWidget {
     required this.destinations,
     this.overlay = false,
     this.hongguoStyle = false,
+    this.transparent = false,
   });
 
   final int? selectedIndex;
@@ -18,6 +19,7 @@ class AppBottomNavigation extends StatelessWidget {
   final List<NavigationDestination> destinations;
   final bool overlay;
   final bool hongguoStyle;
+  final bool transparent;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,7 @@ class AppBottomNavigation extends StatelessWidget {
     final colors = theme.colorScheme;
     if (hongguoStyle) {
       return Material(
-        color: Colors.black,
+        color: transparent ? Colors.transparent : Colors.black,
         child: SafeArea(
           top: false,
           child: SizedBox(
